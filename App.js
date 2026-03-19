@@ -1,6 +1,30 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Dimensions, Modal, ScrollView, SafeAreaView, Platform } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
+import React, { useState, useCallback } from 'react';
+import {
+    StyleSheet,
+    Text,
+    View,
+    TouchableOpacity,
+    Dimensions,
+    Modal,
+    ScrollView,
+    SafeAreaView,
+    Platform,
+    Vibration,
+    StatusBar
+} from 'react-native';
+
+const { width, height } = Dimensions.get('window');
+
+// Premium Color Palette
+const COLORS = {
+    bg: '#17171C',
+    buttonDark: '#2E2F3E',
+    buttonLight: '#4E505F',
+    accent: '#4B5EFC',
+    textMain: '#FFFFFF',
+    textSecondary: '#747477',
+    danger: '#D13B3B',
+};
 
 export default function App() {
     const [currentNumber, setCurrentNumber] = useState('');
@@ -10,355 +34,440 @@ export default function App() {
     const [isScientific, setIsScientific] = useState(false);
 
     const buttons = [
-        'AC', '%', ['(', ')'], '/',
-        '7', '8', '9', '*',
-        '4', '5', '6', '-',
-        '1', '2', '3', '+',
-        '0', '.', '⌫', '='
+        ['AC', '()', '%', '/'],
+        ['7', '8', '9', '*'],
+        ['4', '5', '6', '-'],
+        ['1', '2', '3', '+'],
+        ['.', '0', '⌫', '=']
     ];
 
     const scientificButtons = [
-        '√', 'π', '^', '!',
-        'Deg', 'sin', 'cos', 'tan',
-        'Inv', 'e', 'ln', 'log'
+        ['√', 'π', '^', '!'],
+        ['sin', 'cos', 'tan', 'log'],
+        ['ln', 'e', 'Inv', 'Rad']
     ];
 
-    const handleInput = (buttonPressed) => {
-        if (buttonPressed === '+' || buttonPressed === '-' || buttonPressed === '*' || buttonPressed === '/') {
-            setCurrentNumber(currentNumber + buttonPressed);
-            return;
-        }
-        if (buttonPressed === 'AC') {
-            setLastNumber('');
+    const handleInput = useCallback((btn) => {
+        if (Platform.OS !== 'web') Vibration.vibrate(10);
+
+        if (btn === 'AC') {
             setCurrentNumber('');
-            return;
-        }
-        if (buttonPressed === '⌫') {
-            setCurrentNumber(currentNumber.slice(0, -1));
-            return;
-        }
-        if (buttonPressed === '=') {
-            setLastNumber(currentNumber + ' =');
-            calculator();
-            return;
-        }
-        if (buttonPressed === '%') {
-            // Handle percentage if currently typing a number
-            // Simple implementation: modify the current number string?
-            // Or just append it and let eval handle it if we replaced % with /100?
-            // Let's do a simple eval-like approach for simplicity in this demo,
-            // but 'eval' is dangerous in prod. For a calculator exercise, we can replace % with /100
-            // provided we are careful.
-            // Better: just append it? JS eval handles % as modulo.
-            // User likely wants percent.
-            // Let's safe-guard:
-            // If we use eval (or Function), we handle precision.
-            // Actually, let's treat '%' as ' / 100'.
-            setCurrentNumber(currentNumber + '/100');
-            return;
-        }
-        if (buttonPressed === '√' || buttonPressed === 'sin' || buttonPressed === 'cos' || buttonPressed === 'tan' || buttonPressed === 'ln' || buttonPressed === 'log') {
-            setCurrentNumber(currentNumber + buttonPressed + '(');
-            return;
-        }
-        if (buttonPressed === 'π' || buttonPressed === 'e' || buttonPressed === '^' || buttonPressed === '!') {
-            setCurrentNumber(currentNumber + buttonPressed);
-            return;
-        }
-        // Placeholders for now
-        if (buttonPressed === 'Deg' || buttonPressed === 'Inv') {
+            setLastNumber('');
             return;
         }
 
-        setCurrentNumber(currentNumber + buttonPressed);
+        if (btn === '⌫') {
+            setCurrentNumber(prev => prev.toString().slice(0, -1));
+            return;
+        }
+
+        if (btn === '=') {
+            if (currentNumber === '') return;
+            calculate();
+            return;
+        }
+
+        if (btn === '()') {
+            const openCount = (currentNumber.match(/\(/g) || []).length;
+            const closeCount = (currentNumber.match(/\)/g) || []).length;
+            const lastChar = currentNumber.slice(-1);
+            
+            if (openCount > closeCount && !['+', '-', '*', '/', '('].includes(lastChar) && lastChar !== '') {
+                setCurrentNumber(prev => prev + ')');
+            } else {
+                setCurrentNumber(prev => prev + '(');
+            }
+            return;
+        }
+
+        if (['+', '-', '*', '/'].includes(btn)) {
+            const lastChar = currentNumber.slice(-1);
+            if (['+', '-', '*', '/'].includes(lastChar)) {
+                setCurrentNumber(prev => prev.slice(0, -1) + btn);
+                return;
+            }
+        }
+
+        if (['sin', 'cos', 'tan', 'log', 'ln', '√'].includes(btn)) {
+            setCurrentNumber(prev => prev + btn + '(');
+            return;
+        }
+
+        setCurrentNumber(prev => prev + btn);
+    }, [currentNumber]);
+
+    const handleCopy = async () => {
+        if (currentNumber === '' || currentNumber === 'Error') return;
+        if (Platform.OS === 'web') {
+            navigator.clipboard.writeText(currentNumber);
+        }
+        alert('Copied to clipboard!');
     };
 
-    const calculator = () => {
+    const calculate = () => {
         try {
-            // Evaluate the expression.
-            // Note: 'eval' is generally frowned upon but standard for simple calculator demos.
-            // We can use Function to be slightly cleaner, but still eval-ish.
-            // Replace visually nice chars if we had them (e.g. 'x' to '*')
-
             let expression = currentNumber;
-            // Handle scientific functions replacement
+            expression = expression.replace(/×/g, '*').replace(/÷/g, '/');
             expression = expression.replace(/sin\(/g, 'Math.sin(');
             expression = expression.replace(/cos\(/g, 'Math.cos(');
             expression = expression.replace(/tan\(/g, 'Math.tan(');
+            expression = expression.replace(/log\(/g, 'Math.log10(');
+            expression = expression.replace(/ln\(/g, 'Math.log(');
+            expression = expression.replace(/√\(/g, 'Math.sqrt(');
             expression = expression.replace(/π/g, 'Math.PI');
             expression = expression.replace(/e/g, 'Math.E');
-            expression = expression.replace(/√\(/g, 'Math.sqrt(');
-            expression = expression.replace(/ln\(/g, 'Math.log(');
-            expression = expression.replace(/log\(/g, 'Math.log10(');
             expression = expression.replace(/\^/g, '**');
-
-            // Factorial handling (simplified for single numbers)
-            // Implementation note: a true parser would be better, but regex can handle simple cases
-            // or we could assume the user enters n! and we replace it.
-            // JS doesn't have a factorial operator. 
-            // We'll leave '!' as visually represented but maybe implement a small helper if we have time, 
-            // or just not support it fully in 'eval' without complex parsing.
-            // For this demo, let's skip strict '!' implementation in eval or do a basic replacement if possible.
-            // A common trick is to define a factorial function and use it.
+            expression = expression.replace(/%/g, '/100');
 
             const factorial = (n) => {
+                if (n < 0 || n > 170) return NaN;
                 if (n === 0 || n === 1) return 1;
-                for (let i = n - 1; i >= 1; i--) {
-                    n *= i;
-                }
-                return n;
+                let res = 1;
+                for (let i = 2; i <= n; i++) res *= i;
+                return res;
             };
 
-            // Very basic factorial replacement: number! -> factorial(number)
-            // This is fragile with complex expressions, but sufficient for simple "5!"
-            expression = expression.replace(/(\d+)!/g, 'factorial($1)');
+            expression = expression.replace(/(\d+)!/g, (match, n) => factorial(parseInt(n)));
+            if (expression.trim() === '') return;
 
-            // We need to execute `factorial` inside eval, so we can define it or attach to window/global if needed.
-            // But 'eval' scope might not see it easily unless we make it part of the eval string or global.
-            // Let's attach to global helper for simplicity in this context or inline it.
-            // Cleaner: new Function() with arguments ? 
-            // Let's try to just pre-calc ! for simple integers found by regex.
+            const result = eval(expression);
+            if (isNaN(result) || !isFinite(result)) throw new Error();
 
-            // Re-run the regex to calc numbers
-            expression = expression.replace(/(\d+)!/g, (match, number) => {
-                return factorial(parseInt(number));
-            });
+            const formattedResult = Number.isInteger(result) ? result : parseFloat(result.toFixed(8));
+            
+            setLastNumber(currentNumber);
+            setCurrentNumber(formattedResult.toString());
+            setHistory(prev => [{
+                id: Date.now(),
+                expression: currentNumber,
+                result: formattedResult,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            }, ...prev].slice(0, 50));
 
-
-            let result = eval(expression).toString();
-            setHistory([...history, { expression: currentNumber, result: result, timestamp: new Date() }]);
-            setCurrentNumber(result);
-            return;
-        } catch (error) {
+        } catch (e) {
             setCurrentNumber('Error');
+            setTimeout(() => setCurrentNumber(''), 1500);
         }
     };
 
-    return (
-        <SafeAreaView style={styles.container}>
-            <StatusBar style="auto" />
+    const renderButton = (btn, isScientificBtn = false) => {
+        const isOperator = ['+', '-', '*', '/', '='].includes(btn);
+        const isControl = ['AC', '⌫', '()', '%'].includes(btn);
+        const isSpecial = btn === '=';
 
-            {/* Header for Controls */}
-            <View style={styles.header}>
-                <TouchableOpacity style={styles.controlButtonSmall} onPress={() => setModalVisible(true)}>
-                    <Text style={styles.controlButtonText}>History</Text>
-                </TouchableOpacity>
+        let btnStyle = styles.button;
+        let textStyle = styles.btnText;
 
-                <TouchableOpacity style={styles.controlButtonSmall} onPress={() => setIsScientific(!isScientific)}>
-                    <Text style={styles.controlButtonText}>{isScientific ? '⯅' : '⯆'}</Text>
-                </TouchableOpacity>
-            </View>
+        if (isOperator) {
+            btnStyle = [styles.button, styles.operatorBtn];
+            textStyle = [styles.btnText, styles.operatorText];
+        }
+        if (isControl) {
+            btnStyle = [styles.button, styles.controlBtn];
+            textStyle = [styles.btnText, styles.controlText];
+        }
+        if (isSpecial) {
+            btnStyle = [styles.button, styles.specialBtn];
+            textStyle = [styles.btnText, styles.specialText];
+        }
+        if (isScientificBtn) {
+            btnStyle = [styles.button, styles.scientificBtn];
+            textStyle = [styles.btnText, styles.scientificText];
+        }
 
-            <Modal
-                animationType="slide"
-                transparent={true}
-                visible={modalVisible}
-                onRequestClose={() => setModalVisible(false)}
+        return (
+            <TouchableOpacity
+                key={btn}
+                activeOpacity={0.7}
+                onPress={() => handleInput(btn)}
+                onLongPress={btn === 'AC' ? () => setHistory([]) : null}
+                style={btnStyle}
             >
-                <View style={styles.modalView}>
-                    <Text style={styles.modalTitle}>History</Text>
-                    <ScrollView style={styles.historyList}>
-                        {history.map((item, index) => (
-                            <View key={index} style={styles.historyItem}>
-                                <Text style={styles.historyDate}>{item.timestamp.toLocaleString()}</Text>
-                                <Text style={styles.historyExpression}>{item.expression}</Text>
-                                <Text style={styles.historyResult}>= {item.result}</Text>
-                            </View>
-                        ))}
-                    </ScrollView>
-                    <TouchableOpacity
-                        style={styles.closeButton}
-                        onPress={() => setModalVisible(false)}
-                    >
-                        <Text style={styles.closeButtonText}>Close</Text>
+                <Text style={textStyle}>{btn}</Text>
+            </TouchableOpacity>
+        );
+    };
+
+    return (
+        <View style={styles.root}>
+            <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} translucent={true} />
+            <SafeAreaView style={styles.container}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={() => setIsScientific(!isScientific)}>
+                        <Text style={styles.headerIcon}>{isScientific ? 'Standard' : 'Scientific'}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => setModalVisible(true)}>
+                        <Text style={[styles.headerIcon, { fontSize: 22 }]}>🕒</Text>
                     </TouchableOpacity>
                 </View>
-            </Modal>
 
-            <View style={styles.results}>
-                <Text style={styles.historyText}>{lastNumber}</Text>
-                <Text style={styles.resultText}>{currentNumber}</Text>
-            </View>
-            <View style={styles.buttons}>
-                {isScientific && scientificButtons.map((btn) => (
-                    <TouchableOpacity
-                        key={btn}
-                        style={[styles.button, styles.scientificButton]}
-                        onPress={() => handleInput(btn)}
+                {/* Display Area */}
+                <View style={styles.displayContainer}>
+                    <TouchableOpacity 
+                        activeOpacity={0.8} 
+                        onPress={handleCopy}
+                        style={styles.displayArea}
                     >
-                        <Text style={styles.textButton}>{btn}</Text>
+                        <Text style={styles.historyText}>{lastNumber}</Text>
+                        <Text style={styles.resultText} numberOfLines={2} adjustsFontSizeToFit>
+                            {currentNumber || '0'}
+                        </Text>
                     </TouchableOpacity>
-                ))}
-                {buttons.map((btn, index) =>
-                    Array.isArray(btn) ? (
-                        <View key={index} style={[styles.button, { flexDirection: 'row', padding: 0 }]}>
-                            {btn.map((subBtn) => (
-                                <TouchableOpacity
-                                    key={subBtn}
-                                    style={[styles.button, { width: '50%', borderWidth: 0, borderRightWidth: 0.5, borderColor: '#e5e5e5' }]}
-                                    onPress={() => handleInput(subBtn)}
-                                >
-                                    <Text style={styles.textButton}>{subBtn}</Text>
-                                </TouchableOpacity>
+                </View>
+
+                {/* Buttons Pad */}
+                <View style={styles.keypad}>
+                    {isScientific && (
+                        <View style={styles.sciPad}>
+                            {scientificButtons.map((row, i) => (
+                                <View key={`sci-row-${i}`} style={styles.row}>
+                                    {row.map(btn => renderButton(btn, true))}
+                                </View>
                             ))}
                         </View>
-                    ) : btn === '' ? (
-                        <View key="spacer" style={styles.button} /> // Empty spacer
-                    ) : (
-                        <TouchableOpacity
-                            key={btn}
-                            style={[
-                                styles.button,
-                                (btn === '/' || btn === '*' || btn === '-' || btn === '+' || btn === '=') ? styles.operationButton : null,
-                                (btn === 'AC') ? styles.controlButton : null
-                            ]}
-                            onPress={() => handleInput(btn)}
-                        >
-                            <Text style={[
-                                styles.textButton,
-                                (btn === '/' || btn === '*' || btn === '-' || btn === '+' || btn === '=') ? styles.operationText : null,
-                                (btn === 'AC') ? styles.controlText : null
-                            ]}>{btn}</Text>
-                        </TouchableOpacity>
-                    ))}
-            </View>
-        </SafeAreaView>
+                    )}
+                    <View style={styles.mainPad}>
+                        {buttons.map((row, i) => (
+                            <View key={`row-${i}`} style={styles.row}>
+                                {row.map(btn => renderButton(btn))}
+                            </View>
+                        ))}
+                    </View>
+                </View>
+
+                {/* History Modal */}
+                <Modal
+                    animationType="slide"
+                    transparent={true}
+                    visible={modalVisible}
+                    onRequestClose={() => setModalVisible(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalContent}>
+                            <View style={styles.modalHeader}>
+                                <Text style={styles.modalTitle}>History</Text>
+                                <TouchableOpacity onPress={() => setHistory([])}>
+                                    <Text style={styles.clearText}>Clear</Text>
+                                </TouchableOpacity>
+                            </View>
+                            
+                            <ScrollView style={styles.historyList}>
+                                {history.length === 0 ? (
+                                    <Text style={styles.emptyText}>No history yet</Text>
+                                ) : (
+                                    history.map((item) => (
+                                        <TouchableOpacity 
+                                            key={item.id} 
+                                            style={styles.historyItem}
+                                            onPress={() => {
+                                                setCurrentNumber(item.result.toString());
+                                                setModalVisible(false);
+                                            }}
+                                        >
+                                            <View>
+                                                <Text style={styles.histExpression}>{item.expression}</Text>
+                                                <Text style={styles.histResult}>{item.result}</Text>
+                                            </View>
+                                            <Text style={styles.histTime}>{item.time}</Text>
+                                        </TouchableOpacity>
+                                    ))
+                                )}
+                            </ScrollView>
+
+                            <TouchableOpacity 
+                                style={styles.closeBtn} 
+                                onPress={() => setModalVisible(false)}
+                            >
+                                <Text style={styles.closeBtnText}>Done</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </Modal>
+            </SafeAreaView>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
+    root: {
+        flex: 1,
+        backgroundColor: COLORS.bg,
+    },
     container: {
         flex: 1,
-        backgroundColor: '#fff',
-        paddingTop: Platform.OS === 'android' ? 25 : 0, // Quick fix for status bar overlap on Android if SafeAreaView fails
+        paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 25) + 10 : 0,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        paddingHorizontal: 20,
-        paddingTop: 10,
-        height: 50,
+        paddingHorizontal: 24,
+        paddingBottom: 15,
+        marginTop: 15,
         alignItems: 'center',
     },
-    controlButtonSmall: {
-        padding: 8,
-        backgroundColor: '#e0e0e0',
-        borderRadius: 15,
+    headerIcon: {
+        color: COLORS.textSecondary,
+        fontSize: 18,
+        fontWeight: '600',
     },
-    controlButtonText: {
-        fontSize: 14,
-        color: '#000',
-        fontWeight: 'bold',
-    },
-    results: {
-        flex: 1, // Takes available space
+    displayContainer: {
+        flex: 1,
         justifyContent: 'flex-end',
-        backgroundColor: '#f5f5f5',
-        padding: 20,
-        alignItems: 'flex-end',
+        paddingHorizontal: 24,
+        paddingBottom: 25,
     },
-    resultText: {
-        color: '#282F38',
-        fontSize: 40,
-        fontWeight: 'bold',
+    displayArea: {
+        width: '100%',
+        alignItems: 'flex-end',
+        justifyContent: 'flex-end',
     },
     historyText: {
-        color: '#7c7c7c',
-        fontSize: 20,
-        marginRight: 10,
+        fontSize: 24,
+        color: COLORS.textSecondary,
         marginBottom: 10,
     },
-    buttons: {
+    resultText: {
+        fontSize: 70,
+        color: COLORS.textMain,
+        fontWeight: '300',
+        textAlign: 'right',
+    },
+    keypad: {
+        backgroundColor: COLORS.bg,
+        borderTopLeftRadius: 35,
+        borderTopRightRadius: 35,
+        paddingTop: 20,
+        paddingBottom: Platform.OS === 'ios' ? 40 : 30, // Increased bottom padding for modern safe areas
+        paddingHorizontal: 15,
+    },
+    row: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        backgroundColor: '#fff',
+        justifyContent: 'space-between',
+        marginBottom: 16,
     },
     button: {
-        backgroundColor: '#fff',
-        alignItems: 'center',
+        width: (width - 70) / 4,
+        height: (width - 70) / 4,
+        borderRadius: (width - 70) / 8,
+        backgroundColor: COLORS.buttonDark,
         justifyContent: 'center',
-        width: '25%', // Responsive width
-        aspectRatio: 1, // Prepare square buttons based on width
-        borderWidth: 0.5,
-        borderColor: '#e5e5e5',
-    },
-    textButton: {
-        color: '#7c7c7c',
-        fontSize: 24,
-    },
-    operationButton: {
-        backgroundColor: '#fe9e09',
-    },
-    operationText: {
-        color: 'white',
-        fontWeight: 'bold',
-    },
-    controlButton: {
-        backgroundColor: '#e0e0e0',
-    },
-    controlText: {
-        color: '#000',
-    },
-    scientificButton: {
-        backgroundColor: '#e8f0f2',
-    },
-    modalView: {
-        margin: 20,
-        marginTop: 100,
-        backgroundColor: 'white',
-        borderRadius: 20,
-        padding: 35,
         alignItems: 'center',
         shadowColor: '#000',
-        shadowOffset: {
-            width: 0,
-            height: 2,
-        },
-        shadowOpacity: 0.25,
-        shadowRadius: 4,
-        elevation: 5,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 5,
+        elevation: 6,
+    },
+    btnText: {
+        fontSize: 26,
+        color: COLORS.textMain,
+        fontWeight: '400',
+    },
+    operatorBtn: {
+        backgroundColor: COLORS.buttonDark,
+    },
+    operatorText: {
+        color: COLORS.accent,
+        fontSize: 32,
+        fontWeight: 'bold',
+    },
+    controlBtn: {
+        backgroundColor: COLORS.buttonLight,
+    },
+    controlText: {
+        color: COLORS.textMain,
+    },
+    specialBtn: {
+        backgroundColor: COLORS.accent,
+    },
+    specialText: {
+        color: COLORS.textMain,
+        fontSize: 32,
+    },
+    scientificBtn: {
+        width: (width - 80) / 4,
+        height: (width - 150) / 4,
+        backgroundColor: 'transparent',
+    },
+    scientificText: {
+        fontSize: 18,
+        color: COLORS.textSecondary,
+    },
+    sciPad: {
+        marginBottom: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#2E2F3E',
+        paddingBottom: 10,
+    },
+    mainPad: {},
+    modalOverlay: {
         flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.8)',
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        backgroundColor: '#2E2F3E',
+        borderTopLeftRadius: 30,
+        borderTopRightRadius: 30,
+        height: height * 0.7,
+        padding: 25,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 20,
     },
     modalTitle: {
         fontSize: 24,
         fontWeight: 'bold',
-        marginBottom: 15,
+        color: COLORS.textMain,
+    },
+    clearText: {
+        color: COLORS.danger,
+        fontSize: 16,
     },
     historyList: {
-        width: '100%',
-        marginBottom: 20,
+        flex: 1,
     },
     historyItem: {
-        marginBottom: 10,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        paddingVertical: 15,
         borderBottomWidth: 1,
-        borderBottomColor: '#eee',
-        paddingBottom: 5,
+        borderBottomColor: '#3E3F4F',
     },
-    historyDate: {
-        fontSize: 12,
-        color: '#999',
-        marginBottom: 2,
+    histExpression: {
+        color: COLORS.textSecondary,
+        fontSize: 16,
+        marginBottom: 5,
     },
-    historyExpression: {
-        fontSize: 18,
-        color: '#555',
-    },
-    historyResult: {
+    histResult: {
+        color: COLORS.textMain,
         fontSize: 20,
-        fontWeight: 'bold',
-        color: '#000',
-        textAlign: 'right',
+        fontWeight: '600',
     },
-    closeButton: {
-        backgroundColor: '#2196F3',
-        borderRadius: 20,
-        padding: 10,
-        elevation: 2,
-        paddingHorizontal: 30,
+    histTime: {
+        color: '#5E5F6F',
+        fontSize: 12,
     },
-    closeButtonText: {
-        color: 'white',
-        fontWeight: 'bold',
+    emptyText: {
+        color: COLORS.textSecondary,
         textAlign: 'center',
+        marginTop: 50,
+        fontSize: 16,
+    },
+    closeBtn: {
+        backgroundColor: COLORS.accent,
+        padding: 15,
+        borderRadius: 15,
+        alignItems: 'center',
+        marginTop: 20,
+    },
+    closeBtnText: {
+        color: COLORS.textMain,
+        fontSize: 18,
+        fontWeight: 'bold',
     },
 });
