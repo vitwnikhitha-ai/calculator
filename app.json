@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "LuxeCalc Premium",
-    "slug": "luxe-calc",
+    "name": "Calculator",
+    "slug": "calculator",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -19,6 +19,11 @@
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#17171C"
       }
+    },
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
     },
     "web": {
       "favicon": "./assets/favicon.png"
