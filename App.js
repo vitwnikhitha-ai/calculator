@@ -181,9 +181,16 @@ export default function App() {
                 activeOpacity={0.7}
                 onPress={() => handleInput(btn)}
                 onLongPress={btn === 'AC' ? () => setHistory([]) : null}
-                style={btnStyle}
+                style={[
+                    btnStyle, 
+                    isScientific && !isScientificBtn && { 
+                        width: (width - 85) / 4, 
+                        height: (width - 85) / 4, 
+                        borderRadius: (width - 85) / 8 
+                    }
+                ]}
             >
-                <Text style={textStyle}>{btn}</Text>
+                <Text style={[textStyle, isScientific && !isScientificBtn && { fontSize: 22 }]}>{btn}</Text>
             </TouchableOpacity>
         );
     };
@@ -203,25 +210,29 @@ export default function App() {
                 </View>
 
                 {/* Display Area */}
-                <View style={styles.displayContainer}>
+                <View style={[styles.displayContainer, isScientific && { paddingBottom: 10 }]}>
                     <TouchableOpacity 
                         activeOpacity={0.8} 
                         onPress={handleCopy}
                         style={styles.displayArea}
                     >
-                        <Text style={styles.historyText}>{lastNumber}</Text>
-                        <Text style={styles.resultText} numberOfLines={2} adjustsFontSizeToFit>
+                        <Text style={[styles.historyText, isScientific && { fontSize: 18, marginBottom: 5 }]}>{lastNumber}</Text>
+                        <Text 
+                            style={[styles.resultText, isScientific && { fontSize: 45 }]} 
+                            numberOfLines={1} 
+                            adjustsFontSizeToFit
+                        >
                             {currentNumber || '0'}
                         </Text>
                     </TouchableOpacity>
                 </View>
 
                 {/* Buttons Pad */}
-                <View style={styles.keypad}>
+                <View style={[styles.keypad, isScientific && { paddingTop: 5, paddingBottom: Platform.OS === 'ios' ? 20 : 15 }]}>
                     {isScientific && (
                         <View style={styles.sciPad}>
                             {scientificButtons.map((row, i) => (
-                                <View key={`sci-row-${i}`} style={styles.row}>
+                                <View key={`sci-row-${i}`} style={[styles.row, { marginBottom: 4 }]}>
                                     {row.map(btn => renderButton(btn, true))}
                                 </View>
                             ))}
@@ -229,7 +240,7 @@ export default function App() {
                     )}
                     <View style={styles.mainPad}>
                         {buttons.map((row, i) => (
-                            <View key={`row-${i}`} style={styles.row}>
+                            <View key={`row-${i}`} style={[styles.row, isScientific && { marginBottom: 6 }]}>
                                 {row.map(btn => renderButton(btn))}
                             </View>
                         ))}
@@ -302,8 +313,8 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         paddingHorizontal: 24,
-        paddingBottom: 15,
-        marginTop: 15,
+        paddingBottom: 5,
+        marginTop: Platform.OS === 'ios' ? 0 : 5,
         alignItems: 'center',
     },
     headerIcon: {
@@ -332,6 +343,7 @@ const styles = StyleSheet.create({
         color: COLORS.textMain,
         fontWeight: '300',
         textAlign: 'right',
+        lineHeight: 80,
     },
     keypad: {
         backgroundColor: COLORS.bg,
@@ -386,12 +398,13 @@ const styles = StyleSheet.create({
         fontSize: 32,
     },
     scientificBtn: {
-        width: (width - 80) / 4,
-        height: (width - 150) / 4,
-        backgroundColor: 'transparent',
+        width: (width - 100) / 4,
+        height: (width - 170) / 4,
+        backgroundColor: '#1C1C23',
+        borderRadius: 15,
     },
     scientificText: {
-        fontSize: 18,
+        fontSize: 16,
         color: COLORS.textSecondary,
     },
     sciPad: {
